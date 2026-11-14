@@ -2,7 +2,7 @@
 	"name": "马钞预约",
 	"description": "辅助马钞的预约",
 	"private": true,
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"type": "module",
 	"scripts": {
 		"dev": "wxt",
