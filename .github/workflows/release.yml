@@ -61,6 +61,9 @@ jobs:
           pnpm zip
           pnpm zip:firefox
 
+      - name: 校验 Firefox 包（AMO 签名要求）
+        run: npx --yes web-ext lint --source-dir dist/firefox-mv2
+
       - name: 列出产物
         run: ls -la dist/*.zip
 

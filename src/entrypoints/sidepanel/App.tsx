@@ -129,34 +129,32 @@ const App: React.FC = () => {
 
   // 填写逻辑(给主页面发信息，填充逻辑在主页面处理)
   const handleFill = useCallback(
-    (person: infoInter) => {
-      browser.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        if (!tabs[0]?.id) {
-          alert("无法获取当前标签页，请刷新后重试");
-          return;
-        }
-
-        browser.tabs.sendMessage(
-          tabs[0].id,
-          {
-            action: "fillPersonalInfo",
-            data: person,
-          },
-          (response) => {
-            if (browser.runtime.lastError) {
-              console.error("消息发送错误:", browser.runtime.lastError);
-              cusAlert("error", "连接失败，请刷新页面后重试");
-              return;
-            }
-
-            if (response?.success) {
-              cusAlert("success", "信息填写成功！");
-            } else {
-              cusAlert("error", "信息填写失败，请检查页面是否正确");
-            }
-          },
-        );
+    async (person: infoInter) => {
+      // 用 Promise 而非回调：Firefox 的原生 browser API 不支持回调式调用
+      const tabs = await browser.tabs.query({
+        active: true,
+        currentWindow: true,
       });
+      if (!tabs[0]?.id) {
+        alert("无法获取当前标签页，请刷新后重试");
+        return;
+      }
+
+      try {
+        const response = await browser.tabs.sendMessage(tabs[0].id, {
+          action: "fillPersonalInfo",
+          data: person,
+        });
+        if (response?.success) {
+          cusAlert("success", "信息填写成功！");
+        } else {
+          cusAlert("error", "信息填写失败，请检查页面是否正确");
+        }
+      } catch (e) {
+        // 内容脚本未注入 / 页面不匹配时会抛错
+        console.error("消息发送错误:", e);
+        cusAlert("error", "连接失败，请刷新页面后重试");
+      }
     },
     [cusAlert],
   );
