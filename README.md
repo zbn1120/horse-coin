@@ -155,6 +155,27 @@ pnpm build
 pnpm build:firefox
 ```
 
+## 发布新版本
+
+发布由 GitHub Actions 自动完成（`.github/workflows/release.yml`），无需本地打包：
+
+```bash
+# 1. 先改 package.json 的 version（与 tag 保持一致，否则 CI 会报错）
+# 2. 提交并推送
+# 3. 打 tag 并推送，CI 会自动构建并创建 Release
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+CI 会产出三个附件：
+
+- `horse-coin-<版本>-chrome.zip` —— Chrome / Edge
+- `horse-coin-<版本>-firefox.zip` —— Firefox
+- `horse-coin-<版本>-sources.zip` —— 源码（Firefox 商店要求）
+
+Tag 带 `-`（如 `v1.1.0-beta.1`）时自动标记为 Pre-release。  
+若需重跑某个版本，在 Actions 页面手动触发 **Release** 工作流并填入 tag 即可（已存在的 Release 会覆盖附件与说明）。
+
 ---
 
 # 🔐 隐私与安全
