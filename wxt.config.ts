@@ -21,4 +21,8 @@ export default defineConfig({
   },
   srcDir: "src",
   outDir: "dist",
+  // package.json 的 name 是中文，默认会被清洗成 "-1.0.0-chrome.zip"，这里显式指定产物名
+  zip: {
+    name: "horse-coin",
+  },
 });

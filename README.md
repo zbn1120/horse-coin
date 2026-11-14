@@ -37,7 +37,7 @@
 
 ## 方法一：安装 Release 版本
 
-1. 下载 Release 中的 `chrome-mv3.zip`
+1. 下载 Release 中的 `horse-coin-<版本>-chrome.zip`（Firefox 用 `horse-coin-<版本>-firefox.zip`）
 2. 解压到本地目录
 3. 打开浏览器扩展页面（Chrome: `chrome://extensions/`）
 4. 打开 **开发者模式**

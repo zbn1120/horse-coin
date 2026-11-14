@@ -1,0 +1,127 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要发布/重建的 tag，例如 v1.0.1"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 打包扩展
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 代码检查
+        run: pnpm compile
+
+      - name: 打包 Chrome / Firefox
+        run: |
+          pnpm zip
+          pnpm zip:firefox
+
+      - name: 列出产物
+        run: ls -la dist/*.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-zips
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: 创建 Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: extension-zips
+          path: artifacts
+
+      - name: 汇总产物
+        run: ls -la artifacts
+
+      - name: 生成 Release Notes
+        id: notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          # 取该 tag 的提交记录作为更新说明，避免空白 Release
+          PREV=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
+          if [ -n "$PREV" ]; then
+            RANGE="$PREV..$TAG"
+          else
+            RANGE="$TAG"
+          fi
+          {
+            echo "## 更新内容"
+            echo
+            git log "$RANGE" --pretty=format:'- %s (%h)' --no-merges
+            echo
+            echo
+            echo "## 安装方式"
+            echo
+            echo "1. 下载下方的 \`horse-coin-*-chrome.zip\`（Chrome/Edge）"
+            echo "   或 \`horse-coin-*-firefox.zip\`（Firefox）"
+            echo "2. 解压到本地目录"
+            echo "3. 打开扩展管理页面（Chrome: \`chrome://extensions/\`）"
+            echo "4. 打开 **开发者模式**，点击 **加载已解压的扩展程序**"
+            echo "5. 选择解压后的文件夹"
+          } > release-notes.md
+          echo "生成完成："
+          cat release-notes.md
+
+      - name: 发布
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          PRERELEASE=""
+          case "$TAG" in *-*) PRERELEASE="--prerelease" ;; esac
+          # 已存在则追加覆盖产物，否则新建；保证可重跑
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/*.zip --clobber
+            gh release edit "$TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" artifacts/*.zip \
+              --title "$TAG" \
+              --notes-file release-notes.md \
+              --verify-tag \
+              $PRERELEASE
+          fi
